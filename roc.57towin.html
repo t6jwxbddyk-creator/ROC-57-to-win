@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>中華民國立法院 57 to Win 席次模擬器</title>
+    <style>
+        body { font-family: '微軟正黑體', 'Microsoft JhengHei', sans-serif; text-align: center; background-color: #f4f4f4; }
+        .main-wrapper { max-width: 1200px; margin: 20px auto; padding: 15px; background-color: #fff; border-radius: 8px; box-shadow: 0 4px 8px rgba(0,0,0,0.1); }
+        h1, h3 { color: #333; }
+
+        /* 1. 總計分板樣式優化 */
+        .score-board { 
+            margin-bottom: 20px; 
+            padding: 15px; 
+            background-color: #ffffff; /* 改成白色背景 */
+            border-radius: 5px; 
+            border: 1px solid #ddd;
+        }
+        .score-item { 
+            display: inline-block; 
+            margin: 5px 10px; 
+            font-size: 1.1em; 
+            font-weight: bold; 
+            color: #333; /* 確保文字清晰 */
+        }
+        .needed { color: #cc0000; }
+        
+        /* 國會點點圖樣式 */
+        .parliament-map { 
+            margin: 20px auto; 
+            padding: 10px; 
+            background-color: #fff; 
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            max-width: 700px;
+        }
+        .seat-dot {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            margin: 2px;
+            vertical-align: middle;
+            transition: background-color 0.1s;
+        }
+
+        /* 政黨顏色定義 (Text Color & Dot Color) */
+        .KMT-color { color: #000093;}    /* 國民黨 - 深藍 */
+        .DPP-color { color: #00734a;}    /* 民進黨 - 綠 */
+        .TPP-color { color: #4dd0e1;}    /* 民眾黨 - 蒂芬妮藍 */
+        .NPP-color { color: #fcc20a;}    /* 時代力量 - 黃 */
+        .OP-color { color: #ff00ff;}     /* 歐巴桑聯盟 - 紫紅 */
+        .OTH-color { color: #6c757d;}    /* 其他/待定 - 灰 */
+        
+        /* 點點圖背景色 (Dot Color) */
+        .KMT-dot { background-color: #000093; }
+        .DPP-dot { background-color: #00734a; }
+        .TPP-dot { background-color: #4dd0e1; }
+        .NPP-dot { background-color: #fcc20a; } 
+        .PFP-dot { background-color: #ff6600; } /* PFP dot 仍保留，以防萬一 */
+        .OTH-dot { background-color: #6c757d; }
+        
+        /* 選區背景色 */
+        .KMT-bg { background-color: #000093; }
+        .DPP-bg { background-color: #00734a; }
+        .TPP-bg { background-color: #4dd0e1; color: #333 !important; text-shadow: none !important;}
+        .PFP-bg { background-color: #ff6600; }
+        .OTH-bg { background-color: #6c757d; }
+        .default { background-color: #ccc; color: #000; text-shadow: none; }
+
+        /* 區域/原住民選區樣式 (與前版相同) */
+        .sections-container { display: flex; flex-wrap: wrap; justify-content: space-around; margin-top: 20px; }
+        .section { padding: 10px; margin: 10px; border: 1px solid #ddd; border-radius: 5px; background-color: #fff; }
+        .district-container { display: flex; flex-wrap: wrap; max-width: 750px; }
+        .district {
+            width: 80px; height: 40px; line-height: 40px; margin: 3px;
+            border: 1px solid #aaa; cursor: pointer; transition: background-color 0.3s;
+            color: #fff; font-size: 0.8em; font-weight: bold; text-shadow: 1px 1px 2px #000;
+        }
+        .indigenous-district { width: 80px; font-size: 0.75em; margin: 3px; line-height: 40px;}
+
+        /* 不分區計算區塊樣式 */
+        .proportional-section { width: 450px; }
+        .proportional-section input[type="number"] { width: 45px; padding: 5px; margin: 3px; border: 1px solid #ccc; }
+        .proportional-section table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        .proportional-section th, .proportional-section td { padding: 6px; border: 1px solid #ddd; text-align: center; font-size: 0.85em; }
+        .proportional-section .party-row { font-weight: bold; }
+        .proportional-section .seats-allocated { background-color: #e6ffed; }
+        .party-notes { text-align: left; margin-top: 15px; font-size: 0.9em; border-top: 1px solid #ddd; padding-top: 10px;}
+        .party-notes p { margin: 5px 0; }
+
+        /* RWD 調整 */
+        @media (max-width: 800px) {
+            .sections-container { flex-direction: column; align-items: center; }
+            .proportional-section { width: 95%; max-width: 450px; margin: 15px auto; }
+            .district-container { justify-content: center; }
+            .district { width: 18%; margin: 3px; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="main-wrapper">
+        <h1>中華民國立法院 57 to Win 席次模擬器</h1>
+        <p>立法院總席次: 113 席 (區域73 + 原住民6 + 不分區34)。目標: 57 席過半。</p>
+
+        <div class="score-board">
+            <h2>總席次計算</h2>
+            <div class="score-item KMT-color">中國國民黨 (KMT): <span id="total-score-KMT">0</span> 席</div>
+            <div class="score-item DPP-color">民主進步黨 (DPP): <span id="total-score-DPP">0</span> 席</div>
+            <div class="score-item TPP-color">台灣民眾黨 (TPP): <span id="total-score-TPP">0</span> 席</div>
+            <div class="score-item OTH-color">其他/待定: <span id="total-score-OTH">113</span> 席</div>
+            <div class="score-item needed">過半門檻: 57 席</div>
+            <div id="majority-status"></div>
+        </div>
+
+        <div class="parliament-map">
+            <h3>立法院席次分佈圖 (共 113 席)</h3>
+            <div id="seat-dots-container">
+                </div>
+        </div>
+
+        <div class="sections-container">
+            <div class="section">
+                <h3>區域立委 (73席)</h3>
+                <p>點擊切換勝選政黨</p>
+                <div class="district-container" id="regional-container">
+                    </div>
+            </div>
+
+            <div class="section">
+                <h3>原住民立委 (6席)</h3>
+                <p>點擊切換勝選政黨 (每格 1 席)</p>
+                <div class="district-container" id="indigenous-container">
+                    </div>
+            </div>
+
+            <div class="section proportional-section">
+                <h3>不分區立委 (34席) - 政黨票</h3>
+                <p>輸入預計得票率 (需 ≥ 5% 才能分配席次)</p>
+                <table>
+                    <thead>
+                        <tr><th>政黨</th><th>預估率 (%)</th><th>分配席次</th><th>政黨 ID</th></tr>
+                    </thead>
+                    <tbody>
+                        <tr class="party-row"><td class="DPP-color">民主進步黨</td><td><input type="number" id="rate-DPP" value="35.0" min="0" max="100" step="0.1" onchange="calculateProportionalSeats()"></td><td id="seats-DPP" class="seats-allocated">0</td><td>DPP</td></tr>
+                        <tr class="party-row"><td class="KMT-color">中國國民黨</td><td><input type="number" id="rate-KMT" value="30.0" min="0" max="100" step="0.1" onchange="calculateProportionalSeats()"></td><td id="seats-KMT" class="seats-allocated">0</td><td>KMT</td></tr>
+                        <tr class="party-row"><td class="TPP-color">台灣民眾黨</td><td><input type="number" id="rate-TPP" value="20.0" min="0" max="100" step="0.1" onchange="calculateProportionalSeats()"></td><td id="seats-TPP" class="seats-allocated">0</td><td>TPP</td></tr>
+                        <tr class="party-row"><td class="NPP-color">時代力量</td><td><input type="number" id="rate-NPP" value="3.5" min="0" max="100" step="0.1" onchange="calculateProportionalSeats()"></td><td id="seats-NPP" class="seats-allocated">0</td><td>NPP</td></tr>
+                        <tr class="party-row"><td class="OP-color">小民參政歐巴桑聯盟</td><td><input type="number" id="rate-OP" value="1.0" min="0" max="100" step="0.1" onchange="calculateProportionalSeats()"></td><td id="seats-OP" class="seats-allocated">0</td><td>OP</td></tr>
+                        <tr><td class="OTH-color">其他所有小黨總和</td><td><input type="number" id="rate-OTHERS" value="10.5" min="0" max="100" step="0.1" readonly></td><td id="seats-OTH-unallocated">34</td><td>OTH</td></tr>
+                    </tbody>
+                </table>
+                <div class="party-notes">
+                    <p>政黨票得票率 **未達 5%** 的政黨，其席次會自動歸入「其他/待定」。</p>
+                    <p>時代力量 (NPP)、歐巴桑聯盟 (OP) 等小型政黨的區域立委席次，已併入總計分板的「其他/待定」項目。</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 1. 數據定義
+        const TOTAL_SEATS = 113;
+        const MAJORITY_THRESHOLD = 57;
+        const PROPORTIONAL_SEATS = 34;
+        const MIN_RATE_FOR_SEATS = 5.0; // 5% 門檻
+
+        // 點擊循環順序： OTH -> KMT -> DPP -> TPP -> PFP -> OTH (保留 PFP 的區域選項，但點點圖中併入 OTH)
+        const clickCycle = ['OTH', 'KMT', 'DPP', 'TPP', 'PFP'];
+        
+        // 最終計分列表 (點點圖將以此為基礎)
+        // 雖然 NPP/OP 會參與不分區計算，但由於其區域立委席次少，在總計分板仍併入 OTH 以精簡版面
+        const finalScoreParties = ['KMT', 'DPP', 'TPP', 'OTH']; 
+        
+        // 所有參與不分區計算的政黨 ID 列表
+        const proportionalInputParties = ['DPP', 'KMT', 'TPP', 'NPP', 'OP']; 
+
+        const partyDotClasses = {
+            'KMT': 'KMT-dot',
+            'DPP': 'DPP-dot',
+            'TPP': 'TPP-dot',
+            // NPP, OP, PFP 的點點最終會被計入 OTH-dot
+            'NPP': 'OTH-dot', 
+            'OP': 'OTH-dot', 
+            'PFP': 'OTH-dot', 
+            'OTH': 'OTH-dot' 
+        };
+
+        let currentSeatsStatus = {}; // 追蹤區域和原住民選區的狀態 (KMT, DPP, TPP, PFP, OTH)
+        let proportionalSeats = {}; // 追蹤不分區席次 (DPP, KMT, TPP, NPP, OP, OTHERS_ALLOCATED)
+
+        // 區域立委選區數據 (73席)
+        const regionalDistrictsData = [
+            ['TPE-01', '臺北一'], ['TPE-02', '臺北二'], ['TPE-03', '臺北三'], ['TPE-04', '臺北四'],
+            ['TPE-05', '臺北五'], ['TPE-06', '臺北六'], ['TPE-07', '臺北七'], ['TPE-08', '臺北八'],
+            ['NTP-01', '新北一'], ['NTP-02', '新北二'], ['NTP-03', '新北三'], ['NTP-04', '新北四'],
+            ['NTP-05', '新北五'], ['NTP-06', '新北六'], ['NTP-07', '新北七'], ['NTP-08', '新北八'],
+            ['NTP-09', '新北九'], ['NTP-10', '新北十'], ['NTP-11', '新北十一'], ['NTP-12', '新北十二'],
+            ['TYC-01', '桃園一'], ['TYC-02', '桃園二'], ['TYC-03', '桃園三'], ['TYC-04', '桃園四'], ['TYC-05', '桃園五'], ['TYC-06', '桃園六'],
+            ['TXG-01', '臺中一'], ['TXG-02', '臺中二'], ['TXG-03', '臺中三'], ['TXG-04', '臺中四'], ['TXG-05', '臺中五'], ['TXG-06', '臺中六'], ['TXG-07', '臺中七'], ['TXG-08', '臺中八'],
+            ['TNN-01', '臺南一'], ['TNN-02', '臺南二'], ['TNN-03', '臺南三'], ['TNN-04', '臺南四'], ['TNN-05', '臺南五'], ['TNN-06', '臺南六'],
+            ['KHH-01', '高雄一'], ['KHH-02', '高雄二'], ['KHH-03', '高雄三'], ['KHH-04', '高雄四'], ['KHH-05', '高雄五'], ['KHH-06', '高雄六'], ['KHH-07', '高雄七'], ['KHH-08', '高雄八'],
+            ['KEE-01', '基隆'], ['HSC-01', '新竹市'], ['HSC-02', '新竹縣一'], ['HSC-03', '新竹縣二'], ['MAC-01', '苗栗一'], ['MAC-02', '苗栗二'],
+            ['CWH-01', '彰化一'], ['CWH-02', '彰化二'], ['CWH-03', '彰化三'], ['CWH-04', '彰化四'], ['NTC-01', '南投一'], ['NTC-02', '南投二'],
+            ['YLC-01', '雲林一'], ['YLC-02', '雲林二'], ['CHY-01', '嘉義縣一'], ['CHY-02', '嘉義縣二'], ['CYI-01', '嘉義市'], ['PSC-01', '屏東一'], ['PSC-02', '屏東二'],
+            ['ILC-01', '宜蘭'], ['HLC-01', '花蓮'], ['TTC-01', '臺東'], ['PHC-01', '澎湖'], ['KMC-01', '金門'], ['LJC-01', '連江']
+        ];
+        
+        // 原住民立委選區數據 (6席)
+        const indigenousDistrictsData = [
+            ['IND-P-1', '平地 1'], ['IND-P-2', '平地 2'], ['IND-P-3', '平地 3'],
+            ['IND-M-1', '山地 1'], ['IND-M-2', '山地 2'], ['IND-M-3', '山地 3']
+        ];
+
+
+        // 2. 初始化地圖
+        function initializeMap() {
+            // A. 初始化區域立委
+            const regionalContainer = document.getElementById('regional-container');
+            regionalDistrictsData.forEach(([id, name]) => {
+                createDistrictElement(regionalContainer, id, name, 1, 'district');
+            });
+            
+            // B. 初始化原住民立委 (6席分開)
+            const indigenousContainer = document.getElementById('indigenous-container');
+             indigenousDistrictsData.forEach(([id, name]) => {
+                createDistrictElement(indigenousContainer, id, name, 1, 'indigenous');
+            });
+
+            // 初始化所有選區狀態
+            [...regionalDistrictsData, ...indigenousDistrictsData].forEach(([id]) => {
+                currentSeatsStatus[id] = 'OTH'; // 預設全部歸入 OTH (灰色)
+            });
+
+            // 初始化不分區席次追蹤
+            proportionalInputParties.forEach(party => proportionalSeats[party] = 0);
+            proportionalSeats['OTHERS_ALLOCATED'] = 0;
+
+            // 初始計算
+            calculateProportionalSeats(); 
+            updateTotalScoreBoard();
+        }
+
+        // 建立選區元素
+        function createDistrictElement(container, id, name, seats, type) {
+            const district = document.createElement('div');
+            // 初始狀態都設定為 OTH-bg (灰色)
+            district.className = `district ${type === 'indigenous' ? 'indigenous-district' : ''} OTH-bg`; 
+            district.id = id;
+            district.dataset.district = id;
+            district.dataset.seats = seats;
+            district.textContent = name;
+            district.addEventListener('click', handleDistrictClick);
+            container.appendChild(district);
+            
+            // 如果是原住民選區，需將文字重新置中
+            if (type === 'indigenous') {
+                 district.style.lineHeight = '40px';
+                 district.style.fontSize = '0.75em';
+            }
+        }
+
+        // 3. 處理區域/原住民點擊事件
+        function handleDistrictClick(event) {
+            const districtElement = event.target;
+            const districtId = districtElement.id;
+            let currentState = currentSeatsStatus[districtId] || 'OTH';
+            
+            // 找到下一個狀態: 
+            let currentIndex = clickCycle.indexOf(currentState);
+            let nextIndex = (currentIndex + 1) % clickCycle.length;
+            let nextState = clickCycle[nextIndex];
+            
+            // 移除所有可能的政黨背景色 (需包含所有可能狀態)
+            ['KMT', 'DPP', 'TPP', 'PFP', 'OTH'].forEach(party => {
+                districtElement.classList.remove(`${party}-bg`);
+            });
+
+            // 加入新的政黨背景色
+            districtElement.classList.add(`${nextState}-bg`);
+
+            // 更新狀態追蹤
+            currentSeatsStatus[districtId] = nextState; 
+            updateTotalScoreBoard();
+        }
+
+        // 4. 不分區席次計算 (黑爾數額法) - **修正邏輯以適應新政黨列表**
+        function calculateProportionalSeats() {
+            const rates = {};
+            let totalInputRate = 0;
+            const proportionalCalculationParties = proportionalInputParties; // DPP, KMT, TPP, NPP, OP
+
+            proportionalCalculationParties.forEach(party => {
+                const rate = parseFloat(document.getElementById(`rate-${party}`).value) || 0;
+                rates[party] = rate;
+                totalInputRate += rate;
+            });
+            
+            const rateOTHERS = 100.0 - totalInputRate;
+            document.getElementById('rate-OTHERS').value = Math.max(0, rateOTHERS.toFixed(1));
+            rates['OTHERS'] = Math.max(0, rateOTHERS);
+
+            const eligibleParties = [];
+            let totalEligibleRate = 0;
+            
+            [...proportionalCalculationParties, 'OTHERS'].forEach(party => {
+                const rate = rates[party] || 0;
+                if (rate >= MIN_RATE_FOR_SEATS) {
+                    eligibleParties.push({ id: party, rate: rate, seats: 0 });
+                    totalEligibleRate += rate;
+                }
+            });
+            
+            // 重置不分區席次
+            proportionalCalculationParties.forEach(party => proportionalSeats[party] = 0);
+            proportionalSeats['OTHERS_ALLOCATED'] = 0;
+
+            if (totalEligibleRate === 0) {
+                proportionalCalculationParties.forEach(party => document.getElementById(`seats-${party}`).textContent = 0);
+                document.getElementById('seats-OTH-unallocated').textContent = PROPORTIONAL_SEATS; 
+                updateTotalScoreBoard();
+                return;
+            }
+
+            const quota = totalEligibleRate > 0 ? PROPORTIONAL_SEATS / totalEligibleRate : 0;
+            let allocatedSeats = 0;
+            let remainder = [];
+
+            eligibleParties.forEach(p => {
+                const calculatedSeats = p.rate * quota;
+                p.seats = Math.floor(calculatedSeats); 
+                p.remainder = calculatedSeats - p.seats; 
+                allocatedSeats += p.seats;
+                remainder.push(p);
+            });
+
+            let remainingSeats = PROPORTIONAL_SEATS - allocatedSeats;
+            remainder.sort((a, b) => b.remainder - a.remainder); 
+
+            for (let i = 0; i < remainingSeats; i++) {
+                if (remainder[i]) {
+                     remainder[i].seats += 1;
+                }
+            }
+            
+            let totalAllocatedToMajorParties = 0;
+            
+            eligibleParties.forEach(p => {
+                if (p.id !== 'OTHERS') {
+                    proportionalSeats[p.id] = p.seats;
+                    document.getElementById(`seats-${p.id}`).textContent = p.seats;
+                    totalAllocatedToMajorParties += p.seats;
+                } else {
+                    // OTHERS 拿到的席次，在總計分時會計入 OTH
+                    proportionalSeats['OTHERS_ALLOCATED'] = p.seats; 
+                }
+            });
+            
+            // 將未達到門檻的政黨席次歸零
+            proportionalCalculationParties.forEach(party => {
+                if (!eligibleParties.find(p => p.id === party)) {
+                    document.getElementById(`seats-${party}`).textContent = 0;
+                }
+            });
+
+            document.getElementById('seats-OTH-unallocated').textContent = PROPORTIONAL_SEATS - totalAllocatedToMajorParties;
+            
+            updateTotalScoreBoard();
+        }
+
+
+        // 5. 總計分板與點點圖更新 - **修正 NPP/OP/PFP 席次歸屬邏輯**
+        function updateTotalScoreBoard() {
+            let totalScores = {};
+            finalScoreParties.forEach(party => totalScores[party] = 0); // KMT, DPP, TPP, OTH
+            
+            // --- A. 計算總席次 ---
+            // 區域立委 (73) + 原住民立委 (6)
+            const allDistrictIDs = [...regionalDistrictsData.map(d => d[0]), ...indigenousDistrictsData.map(d => d[0])];
+            allDistrictIDs.forEach(id => {
+                const party = currentSeatsStatus[id] || 'OTH'; 
+                const seats = 1; 
+                
+                if (finalScoreParties.includes(party)) {
+                    totalScores[party] += seats;
+                } else {
+                    // 將 PFP 及其它未在 finalScoreParties 中的狀態，全部計入 OTH
+                    totalScores['OTH'] += seats; 
+                }
+            });
+
+            // 不分區立委 (34)
+            let totalAllocated = 0;
+            const proportionalCalculationParties = proportionalInputParties; // DPP, KMT, TPP, NPP, OP
+
+            proportionalCalculationParties.forEach(party => {
+                const seats = proportionalSeats[party] || 0;
+                totalAllocated += seats;
+                
+                if (finalScoreParties.includes(party)) {
+                    totalScores[party] += seats;
+                } else {
+                    // 將 NPP 和 OP 的不分區席次計入 OTH
+                    totalScores['OTH'] += seats; 
+                }
+            });
+
+            // 待定/其他席次 (不分區未分配的部分, 包含 OTHERS_ALLOCATED)
+            const unallocatedProportionalSeats = PROPORTIONAL_SEATS - totalAllocated;
+            totalScores['OTH'] += unallocatedProportionalSeats;
+            
+            // --- B. 更新計分板顯示 ---
+            document.getElementById('total-score-KMT').textContent = totalScores['KMT'];
+            document.getElementById('total-score-DPP').textContent = totalScores['DPP'];
+            document.getElementById('total-score-TPP').textContent = totalScores['TPP'];
+            
+            // 由於精簡了計分板，PFP 的項目已移除。OTH 則包含 NPP/OP/PFP/其他/未分配的席次。
+            document.getElementById('total-score-OTH').textContent = totalScores['OTH'];
+            
+            // --- C. 檢查多數狀態 ---
+            const statusDiv = document.getElementById('majority-status');
+            const scoresArray = [
+                { party: '中國國民黨 (KMT)', score: totalScores['KMT'] },
+                { party: '民主進步黨 (DPP)', score: totalScores['DPP'] }
+            ];
+            
+            let majorityWinner = scoresArray.find(s => s.score >= MAJORITY_THRESHOLD);
+            
+            // 重新計算總和以檢查是否滿 113
+            const currentTotalSeats = totalScores['KMT'] + totalScores['DPP'] + totalScores['TPP'] + totalScores['OTH'];
+
+            if (majorityWinner) {
+                statusDiv.innerHTML = `<h3 style="color:#008000;">🎉 ${majorityWinner.party} 陣營獲得立法院過半多數 (${majorityWinner.score} 席)！</h3>`;
+            } else if (currentTotalSeats === TOTAL_SEATS) {
+                statusDiv.innerHTML = `<h3 style="color:#cc0000;">⚠️ 立法院無單一政黨過半！進入「多黨不過半」局面。</h3>`;
+            } else {
+                 statusDiv.innerHTML = `<h3>(尚無政黨過半)</h3>`;
+            }
+            
+            // --- D. 更新國會點點圖 ---
+            updateSeatDots(totalScores);
+        }
+
+        // 6. 國會點點圖生成函式
+        function updateSeatDots(scores) {
+            const container = document.getElementById('seat-dots-container');
+            container.innerHTML = '';
+            
+            // 點點圖的順序： KMT -> DPP -> TPP -> OTH (僅包含主要大黨和OTH)
+            const sortedParties = ['KMT', 'DPP', 'TPP', 'OTH'];
+            
+            let html = '';
+            sortedParties.forEach(party => {
+                const count = scores[party] || 0;
+                const dotClass = partyDotClasses[party];
+                
+                for (let i = 0; i < count; i++) {
+                    // 點點圖只使用 KMT-dot, DPP-dot, TPP-dot, OTH-dot
+                    html += `<div class="seat-dot ${dotClass}" title="${party} 席次"></div>`;
+                }
+            });
+            
+            container.innerHTML = html;
+        }
+
+
+        // 啟動地圖
+        initializeMap();
+    </script>
+
+</body>
+</html>
